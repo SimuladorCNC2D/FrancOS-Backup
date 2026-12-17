@@ -138,6 +138,7 @@ code{font-family:Consolas,'Courier New',monospace;background:var(--bg-soft);bord
 @media(max-width:560px){.rec-card{flex-direction:column}.rec-thumb{width:100%}.rec-info{padding:0 14px 14px}.wrap{padding:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<link rel="manifest" href="manifest.json">
 </head>
 <body>
 <div class="sky-overlay" id="skyOverlay"></div>
@@ -431,6 +432,9 @@ if (mqOscuro){
 })();
 
 aplicarIdioma();
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
 </script>
 </body>
 </html>
