@@ -1,0 +1,39 @@
+{
+  "name": "FrancOS Backup",
+  "short_name": "FrancOS Backup",
+  "id": "/FrancOS-Backup/",
+  "start_url": "/FrancOS-Backup/",
+  "scope": "/FrancOS-Backup/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshot-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "FrancOS Backup"
+    },
+    {
+      "src": "screenshot-narrow.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "label": "FrancOS Backup"
+    }
+  ]
+}
