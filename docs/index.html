@@ -438,5 +438,21 @@ aplicarIdioma();
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
 </script>
+<script>
+/* La barra de estado del sistema toma el color de fondo del tema activo */
+(function () {
+  var m = document.querySelector('meta[name="theme-color"]');
+  if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
+  function hex(c) { var k = c.match(/\d+(\.\d+)?/g); if (!k || k.length < 3) return null; if (k.length > 3 && +k[3] === 0) return null;
+    return '#' + [0, 1, 2].map(function (i) { return ('0' + Math.round(+k[i]).toString(16)).slice(-2); }).join(''); }
+  function upd() { var c = hex(getComputedStyle(document.body).backgroundColor) || hex(getComputedStyle(document.documentElement).backgroundColor); if (c) m.setAttribute('content', c); }
+  var ts = [];
+  function sched() { upd(); ts.forEach(clearTimeout); ts = [150, 350, 700, 1200, 2000].map(function (ms) { return setTimeout(upd, ms); }); }
+  new MutationObserver(sched).observe(document.documentElement, { attributes: true });
+  new MutationObserver(sched).observe(document.body, { attributes: true });
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sched); } catch (e) {}
+  window.addEventListener('load', sched); sched();
+})();
+</script>
 </body>
 </html>
