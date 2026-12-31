@@ -12,7 +12,7 @@ Respaldo automático de USB / tarjeta SD / cámara / carpetas, con dos modos:
 |---|---|
 | `FrancoBackup.py` | La ventana (interfaz) |
 | `motor.py` | La lógica (copia, rotación, papelera). Necesario junto al anterior |
-| `ui_extra.py`, `tema.py` | Barra inferior, botón día/noche animado, ventanas de términos/novedades/sitios, colores |
+| `ui_extra.py`, `tema.py` | Barra inferior, interruptor de tema animado (día · automático · noche), ventanas de términos/novedades/sitios, colores |
 | `i18n.py`, `en_gui.py`, `en_motor.py` | Español / inglés (el texto en español es la clave; el inglés está en `en_*.py`) |
 | `generar_icono.py` | Crea `FrancOS_Backup.ico` (ya incluido) |
 | `compilar.bat` | Crea el `.exe` con un doble clic |

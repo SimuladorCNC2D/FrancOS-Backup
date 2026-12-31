@@ -78,3 +78,46 @@ def fijar(nuevo, t=1.0, desde=None):
         a, b = PALETAS[desde or nombre], PALETAS[nuevo]
         for k in a:
             P[k] = mezclar(a[k], b[k], t) if a[k].startswith("#") else b[k]
+
+
+# --------------------------------------------------------------------------- tema automático (sigue a Windows)
+def es_noche_windows():
+    """True si Windows está en modo oscuro (aplicaciones). Si no se puede saber, devuelve True (tema por defecto)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except Exception:
+        return True
+
+
+def resolver(pref):
+    """Preferencia guardada ('light', 'dark' o 'auto') -> nombre de paleta ('light' o 'dark')."""
+    if pref == "auto":
+        return "dark" if es_noche_windows() else "light"
+    return "light" if pref == "light" else "dark"
+
+
+def barra_titulo(ventana, nombre_paleta=None):
+    """Pinta la barra de título de Windows con el tema activo (oscura o clara; en Windows 11 también su color)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        ventana.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(ventana.winfo_id()) or ventana.winfo_id()
+        pal = PALETAS[nombre_paleta or nombre]
+        oscuro = ctypes.c_int(1 if (nombre_paleta or nombre) == "dark" else 0)
+        dwm = ctypes.windll.dwmapi
+        for attr in (20, 19):                       # DWMWA_USE_IMMERSIVE_DARK_MODE (Win10 20H1+ / versiones previas)
+            if dwm.DwmSetWindowAttribute(wintypes.HWND(hwnd), attr, ctypes.byref(oscuro), ctypes.sizeof(oscuro)) == 0:
+                break
+
+        def bgr(hexcol):
+            r, g, b = hex_rgb(hexcol)
+            return ctypes.c_int(r | (g << 8) | (b << 16))
+        for attr, clave in ((35, "bg"), (36, "txt")):   # DWMWA_CAPTION_COLOR / TEXT_COLOR (solo Windows 11)
+            col = bgr(pal[clave])
+            dwm.DwmSetWindowAttribute(wintypes.HWND(hwnd), attr, ctypes.byref(col), ctypes.sizeof(col))
+    except Exception:
+        pass

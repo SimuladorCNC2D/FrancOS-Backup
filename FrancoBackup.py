@@ -25,12 +25,13 @@ from motor import GB, fmt_bytes
 import tema
 import i18n
 from i18n import _
-from ui_extra import Ventana, BotonTema, BotonPlano, DecoTema, Cielo, Aviso, Pie, Modal
+from ui_extra import Ventana, BotonTema, SelectorTema, BotonPlano, DecoTema, Cielo, Aviso, Pie, Modal
 from tema import c as C
 
 FUENTE = "Segoe UI"
 
-CAMBIOS = [(_('Nuevo'), [_('Modo día y modo noche: cambia el aspecto del programa con un solo botón.'),
+CAMBIOS = [(_('Nuevo'), [_('Tema día, noche o automático (sigue el modo claro u oscuro de Windows), con un interruptor nuevo.'),
+                      _('Modo día y modo noche: cambia el aspecto del programa con un solo botón.'),
                       _('Ahora puedes usar el programa en español o en inglés.'),
                       _('Recordatorios: te avisa si pasan varios días sin respaldar un perfil. Tú eliges cuántos.'),
                       _('Nueva barra inferior con las novedades, los términos de uso, páginas recomendadas y un '
@@ -174,6 +175,7 @@ class App(ttk.Frame):
                 pass
         self.cielo = Cielo(self.winfo_toplevel())
         self.after(500, lambda: self.deco.mostrar(tema.nombre == "dark"))
+        self.after(4000, self._vigilar_tema)
         self.after(60 * 1000, self._ciclo_recordar)                        # primer repaso al minuto de abrir
         if self.cfg.get("primera_vez"):
             self.after(400, self._primera_vez)
@@ -191,7 +193,7 @@ class App(ttk.Frame):
         der.pack(side="right")
         self.boton_ayuda = BotonPlano(der, _('¿Cómo se usa?'), lambda: AyudaDialog(self))
         self.boton_ayuda.pack(side="right", padx=(18, 0))
-        self.boton_tema = BotonTema(der, tema.nombre == "dark", self._cambiar_tema)
+        self.boton_tema = SelectorTema(der, self.cfg.get("tema_pref") or self.cfg.get("tema", "dark"), self._elegir_tema)
         self.boton_tema.pack(side="right", padx=(18, 0))
         self.deco = DecoTema(der)
         self.deco.pack(side="right", padx=(0, 4))
@@ -274,6 +276,26 @@ class App(ttk.Frame):
         self._estado_pie()
 
     # ---- tema, idioma y ventanas informativas
+    def _elegir_tema(self, pref):
+        """Día, Noche o Automático (sigue el modo claro/oscuro de Windows)."""
+        self.cfg["tema_pref"] = pref
+        self._guardar()
+        self._aplicar_tema_resuelto()
+
+    def _aplicar_tema_resuelto(self):
+        nuevo = tema.resolver(self.cfg.get("tema_pref") or self.cfg.get("tema", "dark"))
+        if nuevo != tema.nombre:
+            self._cambiar_tema(nuevo == "dark")
+
+    def _vigilar_tema(self):
+        """En modo Automático, sigue los cambios de tema de Windows mientras el programa está abierto."""
+        try:
+            if self.cfg.get("tema_pref") == "auto":
+                self._aplicar_tema_resuelto()
+            self.after(4000, self._vigilar_tema)
+        except tk.TclError:
+            pass
+
     def _cambiar_tema(self, noche):
         nuevo = "dark" if noche else "light"
         self.cfg["tema"] = nuevo
@@ -292,6 +314,8 @@ class App(ttk.Frame):
             self.deco.retema()
             if i < pasos:
                 self.after(35, lambda: paso(i + 1))
+            else:
+                tema.barra_titulo(raiz)
         paso(1)
 
     def _cambiar_idioma(self, cod):
@@ -1516,7 +1540,7 @@ def main():
         pass
     cfg0 = motor.cargar_config()
     i18n.poner_idioma(cfg0.get("idioma", "es"))
-    tema.fijar(cfg0.get("tema", "dark"))
+    tema.fijar(tema.resolver(cfg0.get("tema_pref") or cfg0.get("tema", "dark")))
     root = tk.Tk()
     root.title("FrancOS · Backup")
     root.geometry("1080x720")
@@ -1527,6 +1551,7 @@ def main():
         pass
     aplicar_tema(root)
     app = App(root, standalone=True)
+    root.after(200, lambda: tema.barra_titulo(root))
     root.protocol("WM_DELETE_WINDOW", app.al_cerrar)
     if "--minimizado" in sys.argv:
         root.after(250, root.withdraw if app.tray else root.iconify)

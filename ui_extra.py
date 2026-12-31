@@ -80,6 +80,7 @@ class Ventana(tk.Toplevel):
         except tk.TclError:
             pass
         try:
+            tema.barra_titulo(self)                      # barra de título con el tema activo
             self.deiconify()
             self.lift()
             if self._quiere_grab:
@@ -269,6 +270,244 @@ class BotonTema(tk.Canvas):
                 self._ic = (noche, a1, 1.0, 1.0)
                 self.dibujar()
         paso(1)
+
+
+# --------------------------------------------------------------------------- interruptor de tema: Día · Automático · Noche
+def _punto(cx, cy, r, ang):
+    import math
+    return (cx + r * math.cos(ang), cy + r * math.sin(ang))
+
+
+def _luna_contorno(cx, cy, R, k):
+    """Puntos del contorno de una luna creciente (círculo grande menos otro desplazado)."""
+    import math
+    R2, dx, dy = R * 0.82, R * 0.55, -R * 0.30
+    c2 = (cx + dx, cy + dy)
+    n = 180
+    ext = [(_punto(cx, cy, R, 2 * math.pi * i / n)) for i in range(n)]
+    ext_ok = [math.hypot(p[0] - c2[0], p[1] - c2[1]) >= R2 for p in ext]
+    inte = [(_punto(c2[0], c2[1], R2, 2 * math.pi * i / n)) for i in range(n)]
+    int_ok = [math.hypot(p[0] - cx, p[1] - cy) <= R for p in inte]
+
+    def arco(pts, ok):
+        # arco continuo de puntos válidos (empieza donde acaba un tramo inválido)
+        if all(ok):
+            return pts
+        ini = next(i for i in range(len(pts)) if ok[i] and not ok[i - 1])
+        orden = [(ini + j) % len(pts) for j in range(len(pts))]
+        return [pts[i] for i in orden if ok[i]]
+    a = arco(ext, ext_ok)
+    b = arco(inte, int_ok)
+    if not a or not b:
+        return ext
+    d0 = math.hypot(a[-1][0] - b[0][0], a[-1][1] - b[0][1])
+    d1 = math.hypot(a[-1][0] - b[-1][0], a[-1][1] - b[-1][1])
+    if d1 < d0:
+        b = b[::-1]
+    return a + b + [a[0]]
+
+
+def _icono_tema(d, k, cx, cy, idx, col):
+    """Dibuja el icono (0 sol, 1 pantalla, 2 luna) centrado en (cx, cy) con trazo `col`. k = factor de supersampling."""
+    import math
+    w = max(2, round(1.5 * k))
+    if idx == 0:
+        r = 2.9 * k
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=col, width=w)
+        for i in range(8):
+            a = math.radians(i * 45)
+            d.line([cx + math.cos(a) * 4.9 * k, cy + math.sin(a) * 4.9 * k,
+                    cx + math.cos(a) * 6.5 * k, cy + math.sin(a) * 6.5 * k], fill=col, width=w)
+    elif idx == 1:
+        d.rounded_rectangle([cx - 6.3 * k, cy - 5.6 * k, cx + 6.3 * k, cy + 3.0 * k], radius=1.5 * k, outline=col, width=w)
+        d.line([cx, cy + 3.0 * k, cx, cy + 6.0 * k], fill=col, width=w)
+        d.line([cx - 3.3 * k, cy + 6.2 * k, cx + 3.3 * k, cy + 6.2 * k], fill=col, width=w)
+    else:
+        pts = _luna_contorno(cx - 0.8 * k, cy + 0.4 * k, 6.0 * k, k)
+        d.line(pts, fill=col, width=w, joint="curve")
+
+
+class SelectorTema(tk.Canvas):
+    """Interruptor de tres posiciones (Día · Automático · Noche) con píldora deslizante, como en las páginas web."""
+    ANCHO, ALTO = 136, 30
+    PAD = 3
+    PREFS = ("light", "auto", "dark")
+    K = 4                                   # factor de supersampling del dibujo (bordes suaves)
+
+    def __init__(self, padre, pref, al_cambiar):
+        super().__init__(padre, width=self.ANCHO, height=self.ALTO, highlightthickness=0, bd=0, cursor="hand2",
+                         takefocus=1)
+        self.pref = pref if pref in self.PREFS else "dark"
+        self.al_cambiar = al_cambiar
+        self._seg = (self.ANCHO - 2 * self.PAD) / 3.0
+        self._x = self._x_de(self.pref)     # posición actual (px) del borde izquierdo de la píldora
+        self._anim = None
+        self._hover = None
+        self._foto = None
+        self.bind("<Button-1>", self._clic)
+        self.bind("<Motion>", self._mover)
+        self.bind("<Leave>", self._salir)
+        self.bind("<Left>", lambda e: self._paso(-1))
+        self.bind("<Right>", lambda e: self._paso(1))
+        self.dibujar()
+
+    def _x_de(self, pref):
+        return self.PAD + self._seg * self.PREFS.index(pref)
+
+    def _idx(self, x):
+        return max(0, min(2, int((x - self.PAD) // self._seg)))
+
+    def _clic(self, e):
+        self.elegir(self.PREFS[self._idx(e.x)], avisar=True)
+
+    def _paso(self, d):
+        i = max(0, min(2, self.PREFS.index(self.pref) + d))
+        self.elegir(self.PREFS[i], avisar=True)
+
+    def _mover(self, e):
+        i = self._idx(e.x)
+        if i != self._hover:
+            self._hover = i
+            self.dibujar()
+
+    def _salir(self, _e=None):
+        self._hover = None
+        self.dibujar()
+
+    def retema(self):
+        self.dibujar()
+
+    def poner(self, pref, animar=True):
+        """Mueve la píldora a `pref` sin avisar a nadie."""
+        self.elegir(pref, avisar=False, animar=animar)
+
+    def elegir(self, pref, avisar=False, animar=True):
+        if pref not in self.PREFS:
+            return
+        if pref == self.pref and self._anim is None:
+            return
+        cambio = pref != self.pref
+        self.pref = pref
+        destino = self._x_de(pref)
+        if self._anim is not None:
+            self.after_cancel(self._anim)
+            self._anim = None
+        if avisar and cambio and self.al_cambiar:
+            self.al_cambiar(pref)
+        if not animar:
+            self._x = destino
+            self.dibujar()
+            return
+        x0, pasos, dt = self._x, 14, 20             # ≈ 0,3 s
+
+        def paso(i):
+            self._x = x0 + (destino - x0) * SUAVE_TEXTO(i / pasos)
+            self.dibujar()
+            if i < pasos:
+                self._anim = self.after(dt, lambda: paso(i + 1))
+            else:
+                self._anim = None
+                self._x = destino
+                self.dibujar()
+        paso(1)
+
+    def dibujar(self):
+        from PIL import Image, ImageDraw
+        k, W, H = self.K, self.ANCHO, self.ALTO
+        im = Image.new("RGBA", (W * k, H * k), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        rgba = lambda h: tema.hex_rgb(h) + (255,)
+        d.rounded_rectangle([0, 0, W * k - 1, H * k - 1], radius=8 * k, fill=rgba(c("tb_bg")),
+                            outline=rgba(c("tb_borde")), width=k)
+        sel = self.PREFS.index(self.pref)
+        if self._hover is not None and self._hover != sel:           # resalta el tramo bajo el ratón
+            x = self.PAD + self._seg * self._hover
+            d.rounded_rectangle([x * k, self.PAD * k, (x + self._seg) * k, (H - self.PAD) * k], radius=6 * k,
+                                fill=rgba(tema.mezclar(c("tb_bg"), c("acento"), 0.14)))
+        d.rounded_rectangle([self._x * k, self.PAD * k, (self._x + self._seg) * k, (H - self.PAD) * k], radius=6 * k,
+                            fill=rgba(c("acento")))
+        centro_pildora = self._x + self._seg / 2
+        for i in range(3):
+            cx = self.PAD + self._seg * (i + 0.5)
+            t = max(0.0, 1.0 - abs(centro_pildora - cx) / self._seg)      # 1 = píldora justo debajo
+            col = rgba(tema.mezclar(c("txt2"), c("acento_txt"), t))
+            _icono_tema(d, k, cx * k, (H / 2) * k, i, col)
+        self._foto = _foto(im.resize((W, H), Image.LANCZOS))
+        self.configure(bg=c("bg"))
+        self.delete("all")
+        self.create_image(0, 0, image=self._foto, anchor="nw")
+
+
+class SelectorIdioma(tk.Canvas):
+    """Selector ES / EN con píldora deslizante (igual que el de las páginas). Sin resaltado al pasar el ratón."""
+    ANCHO, ALTO = 62, 20
+    PAD = 2
+    K = 4
+
+    def __init__(self, padre, cod, al_cambiar):
+        super().__init__(padre, width=self.ANCHO, height=self.ALTO, highlightthickness=0, bd=0, cursor="hand2")
+        self.cod = cod if cod in ("es", "en") else "es"
+        self.al_cambiar = al_cambiar
+        self._seg = (self.ANCHO - 2 * self.PAD) / 2.0
+        self._x = self._x_de(self.cod)
+        self._anim = None
+        self._foto = None
+        self.bind("<Button-1>", self._clic)
+        self.dibujar()
+
+    def _x_de(self, cod):
+        return self.PAD + (self._seg if cod == "en" else 0)
+
+    def _clic(self, e):
+        cod = "en" if e.x >= self.ANCHO / 2 else "es"
+        if cod == self.cod:
+            return
+        self.cod = cod
+        destino = self._x_de(cod)
+        x0, pasos, dt = self._x, 10, 20
+
+        def paso(i):
+            self._x = x0 + (destino - x0) * SUAVE_TEXTO(i / pasos)
+            self.dibujar()
+            if i < pasos:
+                self._anim = self.after(dt, lambda: paso(i + 1))
+            else:
+                self._anim = None
+                self._x = destino
+                self.dibujar()
+                if self.al_cambiar:
+                    self.after(30, lambda: self.al_cambiar(cod))      # al terminar la animación (la ventana se reconstruye)
+        paso(1)
+
+    def poner(self, cod):
+        if self._anim is None and cod in ("es", "en"):
+            self.cod = cod
+            self._x = self._x_de(cod)
+            self.dibujar()
+
+    def retema(self):
+        self.dibujar()
+
+    def dibujar(self):
+        from PIL import Image, ImageDraw
+        k, W, H = self.K, self.ANCHO, self.ALTO
+        im = Image.new("RGBA", (W * k, H * k), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        rgba = lambda h: tema.hex_rgb(h) + (255,)
+        d.rounded_rectangle([0, 0, W * k - 1, H * k - 1], radius=6 * k, fill=rgba(c("panel")),
+                            outline=rgba(c("borde")), width=k)
+        d.rounded_rectangle([self._x * k, self.PAD * k, (self._x + self._seg) * k, (H - self.PAD) * k], radius=4.5 * k,
+                            fill=rgba(c("acento")))
+        self._foto = _foto(im.resize((W, H), Image.LANCZOS))
+        self.configure(bg=c("panel"))
+        self.delete("all")
+        self.create_image(0, 0, image=self._foto, anchor="nw")
+        centro = self._x + self._seg / 2
+        for i, txt in enumerate(("ES", "EN")):
+            cx = self.PAD + self._seg * (i + 0.5)
+            t = max(0.0, 1.0 - abs(centro - cx) / self._seg)
+            self.create_text(cx, H / 2, text=txt, font=(FUENTE, 8, "bold"),
+                             fill=tema.mezclar(c("txt2"), c("acento_txt"), t))
 
 
 class BotonPlano(tk.Canvas):
@@ -702,23 +941,12 @@ class Pie(tk.Frame):
         s.pack(side="left", padx=8)
 
     def _selector(self, padre):
-        caja = tk.Frame(padre, highlightthickness=1)
-        tema.reg(caja, bg="panel", highlightbackground="borde", highlightcolor="borde")
-        caja.pack(side="left")
-        self.b_idioma = {}
-        for cod in ("es", "en"):
-            b = tk.Label(caja, text=cod.upper(), font=(FUENTE, 8, "bold"), padx=7, pady=1, cursor="hand2")
-            b.pack(side="left")
-            b.bind("<Button-1>", lambda e, k=cod: self.al_idioma(k))
-            self.b_idioma[cod] = b
-        self.pintar_idioma()
+        self.sel_idioma = SelectorIdioma(padre, i18n.IDIOMA, self.al_idioma)
+        self.sel_idioma.pack(side="left")
 
     def pintar_idioma(self):
-        for cod, b in self.b_idioma.items():
-            if cod == i18n.IDIOMA:
-                b.configure(bg=c("acento"), fg=c("acento_txt"))
-            else:
-                b.configure(bg=c("panel"), fg=c("txt2"))
+        self.sel_idioma.poner(i18n.IDIOMA)
+        self.sel_idioma.retema()
 
     def _gh_color(self, clave):
         self._gh = _foto_github(clave)

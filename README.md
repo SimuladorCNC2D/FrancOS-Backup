@@ -9,7 +9,7 @@
 ## Qué hace
 - **Dashcam / CCTV:** copia lo nuevo y, cuando se llena el espacio que asignaste, borra solo lo más viejo del respaldo.
 - **Teléfono / carpetas:** guarda todo; lo que borres en el origen pasa 30 días por una papelera y se puede recuperar.
-- Empieza solo al conectar el aparato. Recordatorios si pasan días sin respaldar. Modo día/noche, español e inglés.
+- Empieza solo al conectar el aparato. Recordatorios si pasan días sin respaldar. Tema día, noche o automático (sigue a Windows), español e inglés.
 - Todo ocurre en tu PC: no envía archivos ni datos a ningún servidor. Solo lee tu teléfono; nunca borra nada en él.
 
 ## Instalar
@@ -32,7 +32,7 @@ Crea `dist\FrancOS_Backup_<versión>.exe`. Para ejecutarlo sin compilar: `py -m 
 |---|---|
 | `FrancoBackup.py` | Ventana (interfaz) |
 | `motor.py` | Lógica: copia, rotación, papelera, teléfonos |
-| `ui_extra.py`, `tema.py` | Barra inferior, botón día/noche, colores |
+| `ui_extra.py`, `tema.py` | Barra inferior, interruptor de tema (día · automático · noche), colores |
 | `i18n.py`, `en_gui.py`, `en_motor.py` | Español / inglés |
 | `docs/` | Página oficial (GitHub Pages) |
 

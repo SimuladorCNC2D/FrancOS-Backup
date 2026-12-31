@@ -135,4 +135,7 @@ EN = {
     # --- stored reasons (shown in the trash window; keep the Spanish key in the data files)
     "borrado en el origen": "deleted at the source",
     "versión anterior": "previous version",
+    # --- theme switch
+    "Tema día, noche o automático (sigue el modo claro u oscuro de Windows), con un interruptor nuevo.":
+        "Day, night or automatic theme (follows Windows light/dark mode), with a new switch.",
 }

@@ -33,7 +33,7 @@ from logging.handlers import RotatingFileHandler
 from i18n import _
 
 APP = "FrancoBackup"
-VERSION = "2026.11.29-s"            # se muestra en el título: así sabes qué .exe estás usando
+VERSION = "2026.12.31-s"            # se muestra en el título: así sabes qué .exe estás usando
 GB = 1024 ** 3
 RESERVA_BYTES = 512 * 1024 * 1024          # espacio que siempre se deja libre en el disco destino
 CARPETA_PAPELERA = "_Papelera"
